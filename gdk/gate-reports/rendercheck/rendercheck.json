@@ -1,0 +1,18 @@
+{
+  "url": "http://127.0.0.1:61489/",
+  "fps": 3.3,
+  "frameABytes": 305351,
+  "frameBBytes": 305335,
+  "framesIdentical": false,
+  "drawCalls": 112,
+  "triangles": 40138,
+  "consoleErrors": [],
+  "thresholds": {
+    "minFps": 2,
+    "minFrameBytes": 40000
+  },
+  "screenshots": [
+    "render-a.png",
+    "render-b.png"
+  ]
+}

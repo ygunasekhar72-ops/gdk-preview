@@ -13,8 +13,8 @@ const bustedOverlay = document.getElementById('busted');
 const minimap = document.getElementById('minimap');
 const state = createSim(1337);
 const city = new CityScene(state, canvas);
-// debug/verification handle (used by the headless visual rig; harmless in prod)
-window.__gdk = { state };
+// debug/verification handle (used by the headless visual + rendercheck rigs; harmless in prod)
+window.__gdk = { state, renderer: { info: city.renderer.info } };
 // explicit viewport sizing (GFX.RENDER-SCALE): full window, DPR-aware
 function resize() {
     const w = window.innerWidth;

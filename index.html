@@ -66,11 +66,12 @@
   </div>
 
   <div class="card">
-    <h2>BUILT WITH GDK <span class="badge green">gates: PASS · 7/7 headless tests</span></h2>
+    <h2>BUILT WITH GDK <span class="badge green">gates PASS · 20 rules green · render proof kept</span></h2>
     <iframe src="gdk/" title="GDK 3D build"></iframe>
     <div class="facts">
       <ul>
         <li><b>Shape:</b> declared <code>gdk.game.json</code> (engine: web, 3D, 60 Hz) → planner roster (netcode phase correctly dropped for single-player) → phased build with per-phase gate runs kept as the audit trail.</li>
+        <li><b>Render proof:</b> <code>gdk rendercheck</code> renders the build headlessly and keeps two evidence screenshots + fps/draw-calls in <a href="gdk/gate-reports/rendercheck/rendercheck.json">gate-reports/rendercheck/</a> — 112 draw calls, live motion, zero console errors (software-GL fps recorded as environment data, not GPU truth).</li>
         <li><b>Look:</b> dusk scene with emissive-window facades, real shadow map following the player, instanced road furniture, declared renderer config (DPR cap, ACES, PCF shadows).</li>
         <li><b>Timing:</b> deterministic 60 Hz fixed-timestep sim, render decoupled — same seed + same inputs = identical world, proven over 600 ticks.</li>
         <li><b>Verification:</b> a 7-test headless suite (determinism, input clamp, collision, FSM legality, crime events, full bot playtest) printing <code>GDK:ALL-TESTS-PASS</code> — reruns in seconds on every change.</li>
@@ -92,6 +93,8 @@
     <tr><td class="p">PASS</td><td>SEC.NEVER-TRUST-CLIENT</td><td>score/wanted mutate only inside the GDK:AUTHORITATIVE sim</td></tr>
     <tr><td class="p">PASS</td><td>SEC.SECRETS-SCAN</td><td>no credential-shaped strings anywhere in the tree</td></tr>
     <tr><td class="p">PASS</td><td>GFX.FPS-BUDGET / GFX.RENDER-SCALE</td><td>rAF loop + explicit DPR-aware renderer sizing</td></tr>
+    <tr><td class="p">PASS</td><td>GFX.RENDERER-QUALITY</td><td>ACES tone mapping + SRGB color space + PCFSoft shadow config declared in scene3d.ts</td></tr>
+    <tr><td class="p">PASS</td><td>GFX.RENDER-SMOKE (runtime)</td><td>headless render proof: non-blank frame, live motion, 0 console errors, 112 draw calls — evidence screenshots kept</td></tr>
     <tr><td class="p">PASS</td><td>QA.TESTS-PASS (runtime)</td><td>node headless suite green; <code>GDK:ALL-TESTS-PASS</code></td></tr>
     <tr><td class="p">PASS</td><td>QA.PLAYTEST-SCRIPT (runtime)</td><td>bot completes move → enter car → drive → deliver; banks exactly $500</td></tr>
     <tr><td class="s">SKIP (honest)</td><td>NET.* · SEC.RATE-LIMIT/SANITIZE/TRANSPORT</td><td>marked N/A by the spec — single-player build, never silently upgraded to passes</td></tr>
@@ -116,6 +119,6 @@
   </p>
 </section>
 
-<footer>GDK — Game Development Kit for AI agents · case study v2 (3D), 2026-11-13 · both builds by AI agents, verified as described</footer>
+<footer>GDK — Game Development Kit for AI agents · case study v2.1 (3D + render proof, Phase 01 Graphics), 2026-11-29 · both builds by AI agents, verified as described</footer>
 </body>
 </html>
