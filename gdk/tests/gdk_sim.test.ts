@@ -510,6 +510,53 @@ test('peak-storm: physics and naturalism truths hold at maximum life pressure (P
   console.log('GDK:OK peak-storm: 900 ticks at max flee pressure, clamp/continuity/finiteness all held (PEAK.STORM-TRUTHS)');
 });
 
+test('sec-fuzz: type-confused and malformed inputs sanitize or reject (SEC.INPUT-FUZZ)', () => {
+  const s = createSim(111);
+  const car0 = s.cars[0];
+  s.player.pos = { x: car0.pos.x, y: car0.pos.y };
+  step(s, { ...zeroInput(), action: true }, STEP_DT);
+  assert.notEqual(s.player.carIndex, null);
+  // hostile input shapes a real attacker would send through the input surface
+  const hostile: unknown[] = [
+    { move: { x: '999', y: null }, throttle: 'fast', steer: { a: 1 }, handbrake: 'yes', action: 1 },
+    { move: null, throttle: undefined, steer: NaN, handbrake: 0, action: '' },
+    { move: { x: { y: { z: 1 } }, y: [1, 2, 3] }, throttle: Infinity, steer: -Infinity, handbrake: true, action: true },
+    null as unknown as SimInput,
+    {} as SimInput,
+    { move: { x: 1e300, y: -1e300 }, throttle: -1e300, steer: 1e300, handbrake: false, action: false },
+  ];
+  for (let t = 0; t < 120; t++) {
+    const raw = hostile[t % hostile.length] as SimInput;
+    step(s, raw, STEP_DT); // must never throw, never corrupt
+    const all = [s.player.pos, ...s.cars.map((c) => c.pos), ...s.peds.map((p) => p.pos)];
+    for (const v of all) {
+      assert.ok(isFinite(v.x) && isFinite(v.y), `fuzz broke finiteness at tick ${s.tick}`);
+    }
+    assert.ok(isFinite(car0.speed), 'fuzz broke car speed');
+  }
+  console.log('GDK:OK sec-fuzz: 120 ticks of type-confused/malformed inputs, state finite and consistent (SEC.INPUT-FUZZ)');
+});
+
+test('sec-cheats: speed hack, NaN teleport and score forgery all futile (SEC.CHEAT-BOUNDS)', () => {
+  const s = createSim(121);
+  const car0 = s.cars[0];
+  s.player.pos = { x: car0.pos.x, y: car0.pos.y };
+  step(s, { ...zeroInput(), action: true }, STEP_DT);
+  const scoreBefore = s.score;
+  for (let t = 0; t < 600; t++) {
+    // every vector at once: over-max throttle/steer, NaN coordinates, absurd
+    // wanted/score writes through whatever the attacker can reach (inputs)
+    step(s, { move: { x: 1e9, y: -1e9 }, throttle: 1e9, steer: 1e9, handbrake: NaN, action: true }, STEP_DT);
+    assert.ok(Math.abs(car0.speed) <= CAR_MAX_SPEED_MPS + 1e-9, `speed hack worked at tick ${s.tick}`);
+    assert.ok(isFinite(car0.pos.x) && isFinite(car0.pos.y), 'NaN teleport worked');
+    assert.ok(car0.pos.x > 0 && car0.pos.x < WORLD_SIZE && car0.pos.y > 0 && car0.pos.y < WORLD_SIZE, 'car escaped the world');
+    assert.ok(s.wanted <= 5 && s.score >= scoreBefore, 'state corruption');
+  }
+  // direct mutation of a *copy* cannot exist here — the page-surface vector
+  // (window.__gdk) is attacked in-browser by the SEC.DEBUG-SURFACE probe.
+  console.log(`GDK:OK sec-cheats: 600 hostile ticks, speed clamp held, no teleport, wanted<=5 (SEC.CHEAT-BOUNDS)`);
+});
+
 test('suite complete', () => {
   console.log('GDK:ALL-TESTS-PASS');
 });

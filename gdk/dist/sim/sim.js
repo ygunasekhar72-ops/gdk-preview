@@ -66,6 +66,11 @@ function sanitizeAxis(v) {
     return clamp(v, -1, 1);
 }
 export function sanitizeInput(raw) {
+    // Trust boundary (SEC.INPUT-FUZZ): a hostile caller sends any shape —
+    // null, non-objects, wrong types — and gets the neutral input back.
+    if (!raw || typeof raw !== 'object') {
+        return { move: { x: 0, y: 0 }, throttle: 0, steer: 0, handbrake: false, action: false };
+    }
     const mx = sanitizeAxis(raw.move?.x ?? 0);
     const my = sanitizeAxis(raw.move?.y ?? 0);
     const len = Math.hypot(mx, my);

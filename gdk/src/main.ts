@@ -31,8 +31,16 @@ const zero: SimInput = { move: { x: 0, y: 0 }, throttle: 0, steer: 0, handbrake:
 for (let i = 0; i < bootTicks; i++) step(state, zero, STEP_DT);
 const city = new CityScene(state, canvas);
 
-// debug/verification handle (used by the headless visual + rendercheck rigs; harmless in prod)
-(window as unknown as { __gdk?: unknown }).__gdk = { state, renderer: { info: city.renderer.info } };
+// debug/verification handle (SEC.DEBUG-SURFACE): hands out a frozen COPY of
+// the sim state per read, never the live state — anyone holding devtools is
+// a hostile client, and the gate attacks this surface from inside the page.
+const gdkApi = {
+  get state(): SimState {
+    return Object.freeze(JSON.parse(JSON.stringify(state)) as SimState);
+  },
+  renderer: { info: city.renderer.info },
+};
+(window as unknown as { __gdk?: unknown }).__gdk = gdkApi;
 
 // explicit viewport sizing (GFX.RENDER-SCALE): full window, DPR-aware
 function resize(): void {

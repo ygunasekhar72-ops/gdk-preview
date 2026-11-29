@@ -100,8 +100,13 @@ function sanitizeAxis(v: number): number {
 }
 
 export function sanitizeInput(raw: SimInput): SimInput {
-  const mx = sanitizeAxis(raw.move?.x ?? 0);
-  const my = sanitizeAxis(raw.move?.y ?? 0);
+  // Trust boundary (SEC.INPUT-FUZZ): a hostile caller sends any shape —
+  // null, non-objects, wrong types — and gets the neutral input back.
+  if (!raw || typeof raw !== 'object') {
+    return { move: { x: 0, y: 0 }, throttle: 0, steer: 0, handbrake: false, action: false };
+  }
+  const mx = sanitizeAxis((raw.move as Partial<Vec2> | undefined)?.x ?? 0);
+  const my = sanitizeAxis((raw.move as Partial<Vec2> | undefined)?.y ?? 0);
   const len = Math.hypot(mx, my);
   const scale = len > 1 ? 1 / len : 1;
   return {
