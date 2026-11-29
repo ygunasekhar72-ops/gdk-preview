@@ -1,53 +1,53 @@
 {
-  "url": "http://127.0.0.1:59721/",
-  "fps": 3.4,
+  "url": "http://127.0.0.1:62783/",
+  "fps": 10.7,
   "frameTiming": {
-    "samples": 6,
-    "p50Ms": 331,
-    "p95Ms": 332,
-    "maxMs": 332
+    "samples": 17,
+    "p50Ms": 96,
+    "p95Ms": 196,
+    "maxMs": 196
   },
-  "frameABytes": 304130,
-  "frameBBytes": 301185,
+  "frameABytes": 307997,
+  "frameBBytes": 310156,
   "pixels": {
     "primary": {
       "width": 1280,
       "height": 720,
-      "luminanceMean": 79.96,
-      "dominantColorRatio": 0.283,
-      "distinctColors": 8938,
+      "luminanceMean": 76.27,
+      "dominantColorRatio": 0.2545,
+      "distinctColors": 8942,
       "regionStdDev": [
-        57.2,
-        54.54,
+        57.43,
+        60.78,
         7.96,
-        57.49,
-        64.03,
-        56.19,
-        44.48,
-        26.41,
-        32.11
+        58.03,
+        59.16,
+        63.48,
+        44.74,
+        24.18,
+        31.56
       ]
     },
     "small": {
       "width": 800,
       "height": 500,
-      "luminanceMean": 75.79,
-      "dominantColorRatio": 0.2532,
-      "distinctColors": 7712,
+      "luminanceMean": 76.06,
+      "dominantColorRatio": 0.2506,
+      "distinctColors": 7706,
       "regionStdDev": [
-        56.12,
-        51.81,
+        56.49,
+        53.65,
         11.55,
-        55.54,
-        58.95,
-        65.44,
-        38.39,
-        31.04,
-        31.42
+        57.41,
+        59.47,
+        65.74,
+        38.93,
+        31.46,
+        32.42
       ]
     },
-    "changedRatio": 0.2781,
-    "changedCenterRatio": 0.3548,
+    "changedRatio": 0.2147,
+    "changedCenterRatio": 0.2857,
     "decodeError": null
   },
   "drawCalls": 124,

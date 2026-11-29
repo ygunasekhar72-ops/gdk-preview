@@ -66,7 +66,7 @@
   </div>
 
   <div class="card">
-    <h2>BUILT WITH GDK <span class="badge green">gates PASS · 24 rules green · render proof kept</span></h2>
+    <h2>BUILT WITH GDK <span class="badge green">gates PASS · 28 rules green · render proof kept</span></h2>
     <iframe src="gdk/" title="GDK 3D build"></iframe>
     <div class="facts">
       <ul>
@@ -74,7 +74,7 @@
         <li><b>Render proof (pixel truth):</b> <code>gdk rendercheck</code> renders the build headlessly at two resolutions, decodes the evidence screenshots and checks them — degenerate-frame detection, luminance band, frozen <i>center</i>-crop detection (a live HUD over a dead renderer is not motion), p95 frame-time stalls, draw-call/triangle budget enforcement (124/300 measured) — keeps everything in <a href="gdk/gate-reports/rendercheck/rendercheck.json">gate-reports/rendercheck/</a> (software-GL fps recorded as environment data, not GPU truth).</li>
         <li><b>Look:</b> dusk scene with emissive-window facades, real shadow map following the player, instanced road furniture, declared renderer config (DPR cap, ACES, PCF shadows).</li>
         <li><b>Timing:</b> deterministic 60 Hz fixed-timestep sim, render decoupled — same seed + same inputs = identical world, proven over 600 ticks.</li>
-        <li><b>Verification:</b> a 10-test headless suite (determinism, input clamp, NaN resilience, rest conservation, friction truth, collision response, FSM legality, crime events, full bot playtest) printing <code>GDK:ALL-TESTS-PASS</code> — reruns in seconds on every change.</li>
+        <li><b>Verification:</b> a 13-test headless suite (determinism, input clamp, NaN resilience, rest conservation, friction truth, collision response, math bounds, geometry truth, angle truth, FSM legality, crime events, full bot playtest) printing <code>GDK:ALL-TESTS-PASS</code> — reruns in seconds on every change.</li>
       </ul>
     </div>
   </div>
@@ -90,6 +90,10 @@
     <tr><td class="p">PASS</td><td>PHY.REST-CONSERVATION (runtime)</td><td><code>GDK:OK rest: 300 idle ticks, player and parked cars exactly motionless</code></td></tr>
     <tr><td class="p">PASS</td><td>PHY.FRICTION-TRUTH (runtime)</td><td><code>GDK:OK friction: coast from 6.00 m/s monotonic to exact rest</code></td></tr>
     <tr><td class="p">PASS</td><td>PHY.COLLISION-RESPONSE (runtime)</td><td><code>GDK:OK collision: 900 reckless ticks, 9 wall hits all lossy, zero tunneling</code></td></tr>
+    <tr><td class="p">PASS</td><td>MATH.RNG-SEEDED (static)</td><td>no unseeded randomness in sim layers — all draws through the shared mulberry32 generator</td></tr>
+    <tr><td class="p">PASS</td><td>MATH.DRAW-BOUNDS (runtime)</td><td><code>GDK:OK math-bounds: 40 seeds, every spawn on-road and in-world, angles wrapped</code></td></tr>
+    <tr><td class="p">PASS</td><td>MATH.GEOMETRY-TRUTH (runtime)</td><td><code>GDK:OK math-geometry: pushout exact on 4 sides + deep center, grid round-trip over all cells</code></td></tr>
+    <tr><td class="p">PASS</td><td>MATH.ANGLE-TRUTH (runtime)</td><td><code>GDK:OK math-angles: 3000 sustained-turn ticks wrapped in [-π,π]</code></td></tr>
     <tr><td class="p">PASS</td><td>PHY.SANITY-SIM (runtime)</td><td><code>GDK:OK clamp: sustained max input caps at 14.000 &lt;= 14</code></td></tr>
     <tr><td class="p">PASS</td><td>LOG.FSM</td><td>explicit GameState table + single transition function evidenced</td></tr>
     <tr><td class="p">PASS</td><td>LOG.SIM-RENDER-SEPARATION</td><td>zero browser/render APIs inside sim modules</td></tr>

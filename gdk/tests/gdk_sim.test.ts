@@ -15,9 +15,14 @@ import {
   ROAD_W,
   WORLD_CELLS,
   mulberry32,
+  wrapAngle,
+  isRoad,
+  circleRectPushout,
   type SimInput,
   type SimState,
   type Vec2,
+  type Rect,
+  type CircleHit,
 } from '../dist/sim/sim.js';
 import { GameFlow, GameState, can_transition } from '../dist/game/game_state.js';
 
@@ -296,6 +301,83 @@ test('playtest: bot completes move -> enter car -> drive -> deliver (QA.PLAYTEST
   assert.equal(s.score, 500, 'delivery banks exactly MISSION_REWARD');
   assert.equal(s.flow.state, GameState.MISSION_ACTIVE, 'next mission is active after delivery');
   console.log(`GDK:OK playtest: full loop delivered at tick ${deliveredAt}, score ${s.score} (QA.PLAYTEST-SCRIPT)`);
+});
+
+test('math-bounds: every seeded spawn lands in its declared bounds (MATH.DRAW-BOUNDS)', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = createSim(seed * 101);
+    const inWorld = (v: Vec2) => v.x >= 0 && v.x <= WORLD_SIZE && v.y >= 0 && v.y <= WORLD_SIZE;
+    assert.ok(inWorld(s.player.pos), `seed ${seed}: player spawn outside world`);
+    assert.ok(isRoad(s.checkpoint.x, s.checkpoint.y), `seed ${seed}: checkpoint off-road`);
+    for (const c of s.cars) {
+      assert.ok(inWorld(c.pos), `seed ${seed}: car spawn outside world`);
+      assert.ok(isRoad(c.pos.x, c.pos.y), `seed ${seed}: car spawn off-road`);
+      assert.ok(c.heading >= -Math.PI && c.heading <= Math.PI, `seed ${seed}: car heading outside wrap range`);
+    }
+    for (const p of s.peds) {
+      assert.ok(inWorld(p.pos), `seed ${seed}: ped spawn outside world`);
+      assert.ok(isRoad(p.pos.x, p.pos.y), `seed ${seed}: ped spawn off-road`);
+    }
+  }
+  console.log('GDK:OK math-bounds: 40 seeds, every spawn on-road and in-world, angles wrapped (MATH.DRAW-BOUNDS)');
+});
+
+test('math-geometry: pushout resolves penetration; grid round-trips (MATH.GEOMETRY-TRUTH)', () => {
+  const b: Rect = { x: 100, y: 100, w: 20, h: 10, tone: 0 };
+  // clear circle: no push, no normal
+  assert.equal(circleRectPushout(140, 140, 2, b), null, 'clear circle must not be pushed');
+  // overlapping from each side: center must end up at least r from the rect
+  const r = 2;
+  const probes: Vec2[] = [
+    { x: 100 - 1, y: 105 },  // from the left
+    { x: 120 + 1, y: 105 },  // from the right
+    { x: 110, y: 100 - 1 },  // from above
+    { x: 110, y: 110 + 1 },  // from below
+  ];
+  for (const p of probes) {
+    const hit = circleRectPushout(p.x, p.y, r, b);
+    assert.ok(hit !== null, `overlapping circle at ${p.x},${p.y} must be pushed`);
+    const px = p.x + (hit as CircleHit).push.x;
+    const py = p.y + (hit as CircleHit).push.y;
+    const cx = Math.max(b.x, Math.min(px, b.x + b.w));
+    const cy = Math.max(b.y, Math.min(py, b.y + b.h));
+    const dist = Math.hypot(px - cx, py - cy);
+    assert.ok(dist >= r - 1e-9, `pushout left center ${dist.toFixed(3)} from rect (need >= ${r})`);
+    const nlen = Math.hypot((hit as CircleHit).nx, (hit as CircleHit).ny);
+    assert.ok(Math.abs(nlen - 1) < 1e-9, 'wall normal must be unit length');
+  }
+  // center deep inside: pushed out along the smallest axis
+  const deep = circleRectPushout(110, 105, r, b);
+  assert.ok(deep !== null, 'center-inside must still resolve');
+  const px2 = 110 + (deep as CircleHit).push.x;
+  const py2 = 105 + (deep as CircleHit).push.y;
+  const inside2 = px2 > b.x && px2 < b.x + b.w && py2 > b.y && py2 < b.y + b.h;
+  assert.ok(!inside2, 'deep center must end outside the rect');
+  // grid round-trip: every intersection point is road
+  for (let i = 0; i < WORLD_CELLS; i++) {
+    for (let j = 0; j < WORLD_CELLS; j++) {
+      const np = { x: i * CELL_SIZE + ROAD_W / 2, y: j * CELL_SIZE + ROAD_W / 2 };
+      assert.ok(isRoad(np.x, np.y), `grid node ${i},${j} is not road`);
+    }
+  }
+  console.log('GDK:OK math-geometry: pushout exact on 4 sides + deep center, grid round-trip over all cells (MATH.GEOMETRY-TRUTH)');
+});
+
+test('math-angles: headings stay wrapped under sustained turning (MATH.ANGLE-TRUTH)', () => {
+  const s = createSim(7);
+  const car0 = s.cars[0];
+  s.player.pos = { x: car0.pos.x, y: car0.pos.y };
+  step(s, { ...zeroInput(), action: true }, STEP_DT);
+  assert.notEqual(s.player.carIndex, null);
+  for (let t = 0; t < 3000; t++) {
+    step(s, { ...zeroInput(), throttle: 1, steer: t % 2 === 0 ? 1 : -1 }, STEP_DT);
+    assert.ok(car0.heading >= -Math.PI - 1e-9 && car0.heading <= Math.PI + 1e-9, `heading escaped wrap range at tick ${s.tick}: ${car0.heading}`);
+  }
+  // shortest-arc truth: wrapping the delta crosses the ±π boundary the short way
+  const delta = wrapAngle(wrapAngle(3.0) - wrapAngle(-3.0));
+  assert.ok(Math.abs(delta) < Math.PI, 'wrapAngle(delta) must be the short way around');
+  assert.equal(wrapAngle(7), wrapAngle(7 - Math.PI * 2), 'wrap must be 2π-periodic');
+  console.log(`GDK:OK math-angles: 3000 sustained-turn ticks wrapped in [-π,π], short-arc delta ${delta.toFixed(3)} (MATH.ANGLE-TRUTH)`);
 });
 
 test('suite complete', () => {

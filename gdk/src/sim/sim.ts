@@ -108,7 +108,17 @@ export function sanitizeInput(raw: SimInput): SimInput {
   };
 }
 
-function isRoad(x: number, y: number): boolean {
+/** Wrap an angle into the declared sim range [-π, π). Pure arithmetic —
+ *  deterministic, no trig, safe for replay-diffed state. */
+export function wrapAngle(a: number): number {
+  if (!isFinite(a)) return 0;
+  let w = a % (Math.PI * 2);
+  if (w > Math.PI) w -= Math.PI * 2;
+  if (w < -Math.PI) w += Math.PI * 2;
+  return w;
+}
+
+export function isRoad(x: number, y: number): boolean {
   const mx = ((x % CELL_SIZE) + CELL_SIZE) % CELL_SIZE;
   const my = ((y % CELL_SIZE) + CELL_SIZE) % CELL_SIZE;
   return mx < ROAD_W || my < ROAD_W;
@@ -179,7 +189,7 @@ export function createSim(seed: number = SEED): SimState {
   for (let i = 0; i < 10; i++) {
     const p = randRoadPoint(s);
     s.cars.push({
-      pos: p, heading: nextRand(s) * Math.PI * 2, speed: 0,
+      pos: p, heading: (nextRand(s) * 2 - 1) * Math.PI, speed: 0,
       parked: true, traffic: false, police: false, lane: [], laneIdx: 0, bustContactS: 0,
     });
   }
@@ -223,9 +233,9 @@ export function createSim(seed: number = SEED): SimState {
   return s;
 }
 
-interface CircleHit { push: Vec2; nx: number; ny: number }
+export interface CircleHit { push: Vec2; nx: number; ny: number }
 
-function circleRectPushout(px: number, py: number, r: number, b: Rect): CircleHit | null {
+export function circleRectPushout(px: number, py: number, r: number, b: Rect): CircleHit | null {
   const cx = clamp(px, b.x, b.x + b.w);
   const cy = clamp(py, b.y, b.y + b.h);
   const dx = px - cx;
@@ -292,7 +302,7 @@ function stepDriving(s: SimState, car: Car, input: SimInput, dt: number, isPlaye
   car.speed = clamp(car.speed, -CAR_MAX_SPEED_MPS * 0.4, CAR_MAX_SPEED_MPS);
   // steering strength scales with speed; reversed when backing up
   const grip = clamp(Math.abs(car.speed) / CAR_MAX_SPEED_MPS, 0, 1);
-  car.heading += input.steer * STEER_RATE * grip * dt * Math.sign(car.speed || 1);
+  car.heading = wrapAngle(car.heading + input.steer * STEER_RATE * grip * dt * Math.sign(car.speed || 1));
   car.pos.x += Math.cos(car.heading) * car.speed * dt;
   car.pos.y += Math.sin(car.heading) * car.speed * dt;
   const col = collideBuildings(s, car.pos, 2.0);
