@@ -162,24 +162,97 @@ test('clamp: sustained over-max input caps exactly at CAR_MAX_SPEED (PHY.SANITY-
   console.log(`GDK:OK clamp: sustained max input caps at ${maxSeen.toFixed(3)} <= ${CAR_MAX_SPEED_MPS} (PHY.SANITY-SIM)`);
 });
 
-test('collision: a car driven into buildings never ends up inside them', () => {
+test('nan: poisoned input leaves every position and velocity finite (PHY.NAN-RESILIENCE)', () => {
+  const s = createSim(31);
+  const car0 = s.cars[0];
+  s.player.pos = { x: car0.pos.x, y: car0.pos.y };
+  step(s, { ...zeroInput(), action: true }, STEP_DT);
+  assert.notEqual(s.player.carIndex, null);
+  for (let t = 0; t < 90; t++) {
+    const poison = t % 3 === 0
+      ? { move: { x: NaN, y: NaN }, throttle: NaN, steer: NaN, handbrake: false, action: false }
+      : t % 3 === 1
+        ? { move: { x: Infinity, y: -Infinity }, throttle: Infinity, steer: -Infinity, handbrake: false, action: false }
+        : { move: { x: 9999, y: -9999 }, throttle: 9999, steer: 9999, handbrake: true, action: true };
+    step(s, poison, STEP_DT);
+    const all = [s.player.pos, ...s.cars.map((c) => c.pos), ...s.peds.map((p) => p.pos)];
+    for (const v of all) {
+      assert.ok(isFinite(v.x) && isFinite(v.y), `non-finite state at tick ${s.tick}`);
+    }
+    for (const c of s.cars) {
+      assert.ok(isFinite(c.speed) && isFinite(c.heading), `non-finite car state at tick ${s.tick}`);
+    }
+  }
+  console.log(`GDK:OK nan: 90 ticks of NaN/Inf/9999 input, all state finite (PHY.NAN-RESILIENCE)`);
+});
+
+test('rest: zero input => exactly zero drift for player and parked cars (PHY.REST-CONSERVATION)', () => {
+  const s = createSim(41);
+  const p0 = { ...s.player.pos };
+  const parkedCars = s.cars.filter((c) => c.parked).map((c) => ({ pos: { ...c.pos }, car: c }));
+  for (let t = 0; t < 300; t++) {
+    step(s, zeroInput(), STEP_DT);
+    assert.equal(s.player.pos.x, p0.x, 'on-foot player drifted in x at idle');
+    assert.equal(s.player.pos.y, p0.y, 'on-foot player drifted in y at idle');
+    for (const pc of parkedCars) {
+      assert.equal(pc.car.pos.x, pc.pos.x, 'parked car crept in x at idle');
+      assert.equal(pc.car.pos.y, pc.pos.y, 'parked car crept in y at idle');
+    }
+  }
+  console.log('GDK:OK rest: 300 idle ticks, player and parked cars exactly motionless (PHY.REST-CONSERVATION)');
+});
+
+test('friction: coast-down is monotonic and reaches rest (PHY.FRICTION-TRUTH)', () => {
+  const s = createSim(51);
+  const car0 = s.cars[0];
+  s.player.pos = { x: car0.pos.x, y: car0.pos.y };
+  step(s, { ...zeroInput(), action: true }, STEP_DT);
+  assert.notEqual(s.player.carIndex, null);
+  for (let t = 0; t < 40; t++) {
+    step(s, { ...zeroInput(), throttle: 1 }, STEP_DT);
+  }
+  const startSpeed = car0.speed;
+  assert.ok(startSpeed > 1, `car failed to reach driving speed (${startSpeed})`);
+  let prev = Math.abs(car0.speed);
+  let reachedRest = false;
+  for (let t = 0; t < 300; t++) {
+    step(s, zeroInput(), STEP_DT);
+    const sp = Math.abs(car0.speed);
+    assert.ok(sp <= prev + 1e-9, `coasting speed increased (${prev} -> ${sp}) at tick ${s.tick}`);
+    assert.ok(car0.speed >= 0, 'coasting car reversed direction without input');
+    prev = sp;
+    if (car0.speed === 0) { reachedRest = true; break; }
+  }
+  assert.ok(reachedRest, 'coasting car never reached rest');
+  console.log(`GDK:OK friction: coast from ${startSpeed.toFixed(2)} m/s monotonic to exact rest (PHY.FRICTION-TRUTH)`);
+});
+
+test('collision: response is bounded and lossy at every wall hit (PHY.COLLISION-RESPONSE)', () => {
   const s = createSim(99);
   const car0 = s.cars[0];
   s.player.pos = { x: car0.pos.x, y: car0.pos.y };
   step(s, { ...zeroInput(), action: true }, STEP_DT);
   const rng = mulberry32(5);
+  let wallHits = 0;
   for (let t = 0; t < 900; t++) {
+    const speedBefore = Math.abs(car0.speed);
+    const eventsBefore = s.events.length;
     step(s, { ...zeroInput(), throttle: 1, steer: rng() * 2 - 1, handbrake: t % 400 < 20 }, STEP_DT);
     const p = car0.pos;
     assert.ok(p.x > 0 && p.x < WORLD_SIZE && p.y > 0 && p.y < WORLD_SIZE, 'car escaped the world');
-    for (const b of (s as SimState).buildings) {
-      const cx = Math.max(b.x, Math.min(p.x, b.x + b.w));
-      const cy = Math.max(b.y, Math.min(p.y, b.y + b.h));
-      const dist = Math.hypot(p.x - cx, p.y - cy);
-      assert.ok(dist > -0.001, 'car center inside a building');
+    for (const b of s.buildings) {
+      const inside = p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h;
+      assert.ok(!inside, `car center resting inside a building at tick ${s.tick}`);
+    }
+    const lastEvent = s.events[s.events.length - 1];
+    const freshCrash = s.events.length > eventsBefore && lastEvent !== undefined && lastEvent.kind === 'crash' && lastEvent.tick === s.tick;
+    if (freshCrash) {
+      wallHits++;
+      assert.ok(Math.abs(car0.speed) <= speedBefore + 1e-9, `wall response added energy at tick ${s.tick}`);
     }
   }
-  console.log('GDK:OK collision: 900 ticks of reckless driving, no building tunneling');
+  assert.ok(wallHits > 0, 'reckless run never hit a wall — collision proof vacuous');
+  console.log(`GDK:OK collision: 900 reckless ticks, ${wallHits} wall hits all lossy, zero tunneling (PHY.COLLISION-RESPONSE)`);
 });
 
 test('fsm: only legal transitions pass, illegal ones are rejected (LOG.FSM)', () => {
