@@ -69,6 +69,7 @@ export class CityScene {
   private carBodyMats: THREE.MeshStandardMaterial[] = [];
   private carLights: { red: THREE.Mesh; blue: THREE.Mesh }[] = [];
   private firstFrame = true;
+  private timeAlive = 0;
   private buildingHeights: number[] = [];
 
   constructor(state: SimState, canvas: HTMLCanvasElement) {
@@ -407,7 +408,12 @@ export class CityScene {
     } else {
       this.camera.position.lerp(want, Math.min(1, dt * 5.5));
     }
-    this.camera.lookAt(target.x + fx * 4, 1.6, target.z + fz * 4);
+    // idle camera breathing — a still scene under a still camera reads as a
+    // frozen render; the sway is lateral to the view direction, render-only
+    this.timeAlive += dt;
+    const breathe = Math.sin(this.timeAlive * 1.9) * 0.35;
+    const breatheY = Math.sin(this.timeAlive * 1.3) * 0.18;
+    this.camera.lookAt(target.x + fx * 4 - fz * breathe, 1.6 + breatheY, target.z + fz * 4 + fx * breathe);
 
     // sun follows the player so the shadow map stays tight
     this.sunTarget.position.set(target.x, 0, target.z);

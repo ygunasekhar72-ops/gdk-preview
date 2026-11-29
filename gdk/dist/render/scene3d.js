@@ -59,6 +59,7 @@ export class CityScene {
     carBodyMats = [];
     carLights = [];
     firstFrame = true;
+    timeAlive = 0;
     buildingHeights = [];
     constructor(state, canvas) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -370,7 +371,12 @@ export class CityScene {
         else {
             this.camera.position.lerp(want, Math.min(1, dt * 5.5));
         }
-        this.camera.lookAt(target.x + fx * 4, 1.6, target.z + fz * 4);
+        // idle camera breathing — a still scene under a still camera reads as a
+        // frozen render; the sway is lateral to the view direction, render-only
+        this.timeAlive += dt;
+        const breathe = Math.sin(this.timeAlive * 1.9) * 0.35;
+        const breatheY = Math.sin(this.timeAlive * 1.3) * 0.18;
+        this.camera.lookAt(target.x + fx * 4 - fz * breathe, 1.6 + breatheY, target.z + fz * 4 + fx * breathe);
         // sun follows the player so the shadow map stays tight
         this.sunTarget.position.set(target.x, 0, target.z);
         this.sun.position.set(target.x + 70, 95, target.z + 35);

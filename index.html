@@ -71,7 +71,7 @@
     <div class="facts">
       <ul>
         <li><b>Shape:</b> declared <code>gdk.game.json</code> (engine: web, 3D, 60 Hz) → planner roster (netcode phase correctly dropped for single-player) → phased build with per-phase gate runs kept as the audit trail.</li>
-        <li><b>Render proof:</b> <code>gdk rendercheck</code> renders the build headlessly and keeps two evidence screenshots + fps/draw-calls in <a href="gdk/gate-reports/rendercheck/rendercheck.json">gate-reports/rendercheck/</a> — 112 draw calls, live motion, zero console errors (software-GL fps recorded as environment data, not GPU truth).</li>
+        <li><b>Render proof (pixel truth):</b> <code>gdk rendercheck</code> renders the build headlessly at two resolutions, decodes the evidence screenshots and checks them — degenerate-frame detection, luminance band, frozen <i>center</i>-crop detection (a live HUD over a dead renderer is not motion), p95 frame-time stalls, draw-call/triangle budget enforcement (124/300 measured) — keeps everything in <a href="gdk/gate-reports/rendercheck/rendercheck.json">gate-reports/rendercheck/</a> (software-GL fps recorded as environment data, not GPU truth).</li>
         <li><b>Look:</b> dusk scene with emissive-window facades, real shadow map following the player, instanced road furniture, declared renderer config (DPR cap, ACES, PCF shadows).</li>
         <li><b>Timing:</b> deterministic 60 Hz fixed-timestep sim, render decoupled — same seed + same inputs = identical world, proven over 600 ticks.</li>
         <li><b>Verification:</b> a 7-test headless suite (determinism, input clamp, collision, FSM legality, crime events, full bot playtest) printing <code>GDK:ALL-TESTS-PASS</code> — reruns in seconds on every change.</li>
@@ -94,7 +94,7 @@
     <tr><td class="p">PASS</td><td>SEC.SECRETS-SCAN</td><td>no credential-shaped strings anywhere in the tree</td></tr>
     <tr><td class="p">PASS</td><td>GFX.FPS-BUDGET / GFX.RENDER-SCALE</td><td>rAF loop + explicit DPR-aware renderer sizing</td></tr>
     <tr><td class="p">PASS</td><td>GFX.RENDERER-QUALITY</td><td>ACES tone mapping + SRGB color space + PCFSoft shadow config declared in scene3d.ts</td></tr>
-    <tr><td class="p">PASS</td><td>GFX.RENDER-SMOKE (runtime)</td><td>headless render proof: non-blank frame, live motion, 0 console errors, 112 draw calls — evidence screenshots kept</td></tr>
+    <tr><td class="p">PASS</td><td>GFX.RENDER-SMOKE (runtime)</td><td>pixel-truth render proof: non-degenerate frames at two resolutions, center-crop motion 29.3%, 0 console errors, p95 520ms, 124/300 draw calls, 40k/1M triangles — evidence kept</td></tr>
     <tr><td class="p">PASS</td><td>QA.TESTS-PASS (runtime)</td><td>node headless suite green; <code>GDK:ALL-TESTS-PASS</code></td></tr>
     <tr><td class="p">PASS</td><td>QA.PLAYTEST-SCRIPT (runtime)</td><td>bot completes move → enter car → drive → deliver; banks exactly $500</td></tr>
     <tr><td class="s">SKIP (honest)</td><td>NET.* · SEC.RATE-LIMIT/SANITIZE/TRANSPORT</td><td>marked N/A by the spec — single-player build, never silently upgraded to passes</td></tr>
@@ -107,6 +107,8 @@
       <li><b>Wall-glue collision</b> — cars and pedestrians ground along walls to a standstill; the scripted-playtest gate exposed it → tangent sliding for both.</li>
       <li><b>Dead missions after a bust</b> — a BUSTED respawn stranded the FSM in FREE_ROAM so the mission could never complete → fixed (mission persists through arrest).</li>
       <li><b>Two test bugs</b> — an FSM case asserting a <i>legal</i> transition must be rejected, and a bot chasing uncatchable moving cars → tests fixed, gates untouched.</li>
+      <li><b>A camera-less Godot template</b> — GDK's own multiplayer template rendered <i>one flat gray</i> in every real run while static greps passed it. The pixel render gate caught it on its first run (Movie Maker offscreen capture) → Camera3D + showcase orbit added to the template.</li>
+      <li><b>A gate-scope bug</b> — LOG.SIM-RENDER-SEPARATION scanned every .gd file, so it failed the template for doing exactly what its own standard calls correct (view-layer camera ownership) → scope corrected to the sim/authority layers, standard unchanged.</li>
     </ul>
     <b>Honest comparison:</b> the ungoverned build plays fine and even looks great today — skilled agents ship quality either way. What GDK adds is the part you can't see in a screenshot: <b>proof</b> (determinism, clamps, FSM legality, full-loop playtest rerun in seconds), <b>authority discipline</b> (grep-enforced sim boundary — drop-in ready for server-authoritative multiplayer), and <b>auditability</b> (every phase's gate report is kept). That's the gap it exists to close.
   </div>
