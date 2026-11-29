@@ -1,0 +1,11 @@
+{
+  "name": "mini-gta-gdk",
+  "genre": "open-world-driving",
+  "engine": "web",
+  "dimensions": "3d",
+  "multiplayer": { "enabled": false },
+  "physics": { "needs": true, "tickRate": 60, "gravity": [0, -9.8, 0] },
+  "graphics": { "targetFps": 60, "qualityPreset": "medium" },
+  "security": { "dedicatedServer": false, "chat": false, "economy": false },
+  "platforms": ["web"]
+}
