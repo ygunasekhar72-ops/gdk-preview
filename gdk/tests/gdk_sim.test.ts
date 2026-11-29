@@ -18,6 +18,10 @@ import {
   wrapAngle,
   isRoad,
   circleRectPushout,
+  PED_WALK_SPEED_MPS,
+  PED_FLEE_SPEED_MPS,
+  PED_TURN_RATE_RPS,
+  PED_FLEE_RADIUS_M,
   type SimInput,
   type SimState,
   type Vec2,
@@ -25,6 +29,7 @@ import {
   type CircleHit,
 } from '../dist/sim/sim.js';
 import { GameFlow, GameState, can_transition } from '../dist/game/game_state.js';
+import { dayCycle, DAY_CYCLE_TICKS } from '../dist/render/daycycle.js';
 
 function roadNodeOf(v: Vec2): { i: number; j: number } {
   const i = Math.max(0, Math.min(WORLD_CELLS - 1, Math.round((v.x - ROAD_W / 2) / CELL_SIZE)));
@@ -378,6 +383,100 @@ test('math-angles: headings stay wrapped under sustained turning (MATH.ANGLE-TRU
   assert.ok(Math.abs(delta) < Math.PI, 'wrapAngle(delta) must be the short way around');
   assert.equal(wrapAngle(7), wrapAngle(7 - Math.PI * 2), 'wrap must be 2π-periodic');
   console.log(`GDK:OK math-angles: 3000 sustained-turn ticks wrapped in [-π,π], short-arc delta ${delta.toFixed(3)} (MATH.ANGLE-TRUTH)`);
+});
+
+test('nat-motion: nothing teleports, ambient motion is continuous (NAT.MOTION-CONTINUITY)', () => {
+  const s = createSim(61);
+  const prev = s.peds.map((p) => ({ x: p.pos.x, y: p.pos.y, heading: p.heading }));
+  for (let t = 0; t < 600; t++) {
+    step(s, t % 7 < 2 ? { ...zeroInput(), throttle: 1, steer: 1 } : zeroInput(), STEP_DT);
+    for (let i = 0; i < s.peds.length; i++) {
+      const ped = s.peds[i];
+      if (ped.knocked) continue;
+      const moved = Math.hypot(ped.pos.x - prev[i].x, ped.pos.y - prev[i].y);
+      assert.ok(moved <= PED_FLEE_SPEED_MPS * STEP_DT + 1e-9, `ped ${i} teleported: ${moved.toFixed(3)} m in one tick`);
+      const turned = Math.abs(wrapAngle(ped.heading - prev[i].heading));
+      assert.ok(turned <= PED_TURN_RATE_RPS * STEP_DT + 1e-9, `ped ${i} snapped heading: ${turned.toFixed(3)} rad in one tick`);
+      prev[i] = { x: ped.pos.x, y: ped.pos.y, heading: ped.heading };
+    }
+  }
+  console.log('GDK:OK nat-motion: 600 ticks idle+driving, no teleport, no heading snap (NAT.MOTION-CONTINUITY)');
+});
+
+test('nat-threat: peds flee fast cars and recover when it passes (NAT.THREAT-RESPONSE)', () => {
+  const s = createSim(71);
+  const ped = s.peds[0];
+  const car = s.cars[0];
+  // car blasting straight at the ped: the ped's velocity must gain an away-component
+  ped.pos = { x: car.pos.x + Math.cos(car.heading) * 6, y: car.pos.y + Math.sin(car.heading) * 6 };
+  ped.target = { ...ped.pos }; // wander target irrelevant while fleeing
+  car.speed = 10;
+  let sawFlee = false;
+  for (let t = 0; t < 40; t++) {
+    step(s, zeroInput(), STEP_DT);
+    const away = { x: ped.pos.x - car.pos.x, y: ped.pos.y - car.pos.y };
+    const d = Math.hypot(away.x, away.y);
+    if (d < PED_FLEE_RADIUS_M && d > 0.5) {
+      const awayDot = (ped.dir.x * away.x + ped.dir.y * away.y) / (Math.hypot(ped.dir.x, ped.dir.y) * d || 1);
+      if (awayDot > 0.3 && ped.speed > PED_WALK_SPEED_MPS + 0.1) sawFlee = true;
+    }
+  }
+  assert.ok(sawFlee, 'ped never steered away from the fast car');
+  // recovery: car gone (parked again), ped returns to the walk band
+  const fresh = createSim(71);
+  const ped2 = fresh.peds[0];
+  ped2.speed = PED_FLEE_SPEED_MPS; // startled
+  for (let t = 0; t < 120; t++) step(fresh, zeroInput(), STEP_DT);
+  assert.ok(ped2.speed <= PED_WALK_SPEED_MPS + 0.2, `ped never calmed down (speed ${ped2.speed})`);
+  assert.ok(ped2.speed > 0.2, 'ped froze completely after recovery');
+  console.log(`GDK:OK nat-threat: flee engaged with away-component, recovery to ${ped2.speed.toFixed(2)} m/s walk band (NAT.THREAT-RESPONSE)`);
+});
+
+test('nat-life: the world keeps living with zero input (NAT.AMBIENT-LIFE)', () => {
+  const s = createSim(81);
+  const paths = s.peds.map(() => 0);
+  for (let t = 0; t < 600; t++) {
+    step(s, zeroInput(), STEP_DT);
+    for (let i = 0; i < s.peds.length; i++) {
+      if (!s.peds[i].knocked) {
+        paths[i] += Math.hypot(s.peds[i].dir.x * s.peds[i].speed * STEP_DT, s.peds[i].dir.y * s.peds[i].speed * STEP_DT);
+      }
+    }
+  }
+  const alive = paths.filter((p) => p > 5).length;
+  assert.ok(alive >= 40, `only ${alive}/44 peds lived over the idle run`);
+  const total = paths.reduce((a, b) => a + b, 0);
+  assert.ok(total > 400, `population barely moved (${total.toFixed(1)} m total)`);
+  console.log(`GDK:OK nat-life: ${alive}/44 peds kept wandering, ${total.toFixed(0)} m traveled over 10 idle s (NAT.AMBIENT-LIFE)`);
+});
+
+test('nat-day: day cycle is pure, banded, and wraps exactly (NAT.DAY-CYCLE)', () => {
+  assert.deepEqual(dayCycle(0), dayCycle(DAY_CYCLE_TICKS), 'cycle must wrap exactly over its period');
+  assert.deepEqual(dayCycle(1000), dayCycle(1000 + DAY_CYCLE_TICKS), 'cycle must be periodic');
+  for (let t = 0; t < DAY_CYCLE_TICKS; t += 17) {
+    const dc = dayCycle(t);
+    assert.ok(dc.skyColor >= 0 && dc.skyColor <= 0xffffff, 'sky color out of range');
+    assert.ok(dc.sunIntensity >= 0.4 && dc.sunIntensity <= 4.0, `sun intensity ${dc.sunIntensity} out of band at tick ${t}`);
+    assert.ok(dc.emissive >= 0.3 && dc.emissive <= 1.8, `emissive ${dc.emissive} out of band at tick ${t}`);
+    assert.ok(dc.sunElev >= -1 && dc.sunElev <= 1, 'sun elevation out of band');
+    assert.ok(dc.phase01 >= 0 && dc.phase01 < 1, 'phase out of range');
+  }
+  const noon = dayCycle(Math.round(DAY_CYCLE_TICKS * 0.25));
+  const night = dayCycle(Math.round(DAY_CYCLE_TICKS * 0.75));
+  assert.ok(noon.sunElev > 0.99, 'noon elevation must peak');
+  assert.ok(night.sunElev < -0.99, 'midnight elevation must trough');
+  assert.ok(night.emissive > noon.emissive, 'windows must glow brighter at night');
+  // hue sanity: palette lerp is per-channel — dawn is warm (R>B), noon is blue (B>R),
+  // night is dark blue (B>R); a packed-hex scalar lerp corrupts these
+  const dawn = dayCycle(0);
+  const chan = (hex: number) => ({ r: (hex >> 16) & 0xff, g: (hex >> 8) & 0xff, b: hex & 0xff });
+  const d = chan(dawn.skyColor);
+  const n = chan(noon.skyColor);
+  const mid = chan(night.skyColor);
+  assert.ok(d.r > d.b, `dawn sky must be warm, got ${dawn.skyColor.toString(16)}`);
+  assert.ok(n.b > n.r, `noon sky must be blue-leaning, got ${noon.skyColor.toString(16)}`);
+  assert.ok(mid.b > mid.r && mid.r < 60, `night sky must be dark blue, got ${night.skyColor.toString(16)}`);
+  console.log('GDK:OK nat-day: cycle pure + periodic, bands held, hues sane, windows brighter at night (NAT.DAY-CYCLE)');
 });
 
 test('suite complete', () => {

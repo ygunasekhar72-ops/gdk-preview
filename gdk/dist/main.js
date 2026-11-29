@@ -12,6 +12,12 @@ const hudFps = document.getElementById('fps');
 const bustedOverlay = document.getElementById('busted');
 const minimap = document.getElementById('minimap');
 const state = createSim(1337);
+// deterministic skip-ahead for visual QA: ?tick=N boots the world N idle
+// ticks into the run (day-cycle phases, ambient life) without mutating state
+const bootTicks = Number.parseInt(new URLSearchParams(window.location.search).get('tick') ?? '0', 10) || 0;
+const zero = { move: { x: 0, y: 0 }, throttle: 0, steer: 0, handbrake: false, action: false };
+for (let i = 0; i < bootTicks; i++)
+    step(state, zero, STEP_DT);
 const city = new CityScene(state, canvas);
 // debug/verification handle (used by the headless visual + rendercheck rigs; harmless in prod)
 window.__gdk = { state, renderer: { info: city.renderer.info } };

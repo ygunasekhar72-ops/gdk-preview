@@ -22,6 +22,11 @@ export const CAR_BRAKE_MPS2 = 20;
 export const CAR_ROLL_FRICTION_MPS2 = 3;
 export const STEER_RATE = 2.4;
 export const PICKUP_RADIUS_M = 6;
+export const PED_WALK_SPEED_MPS = 1.4;
+export const PED_FLEE_SPEED_MPS = 3.2;
+export const PED_TURN_RATE_RPS = 3.0;
+export const PED_FLEE_RADIUS_M = 8;
+export const PED_FLEE_TRIGGER_MPS = 4;
 export const ENTER_CAR_RADIUS_M = 2.8;
 export const BUST_TIME_S = 1.6;
 export const BUST_RESPAWN_S = 2.5;
@@ -177,14 +182,15 @@ export function createSim(seed = SEED) {
             lane: ring, laneIdx: 1, bustContactS: 0,
         });
     }
-    // Pedestrians on sidewalks (road edges).
+    // Pedestrians on sidewalks (road edges) — naturalistic wanderers (NAT.*).
     for (let i = 0; i < 44; i++) {
         const p = randRoadPoint(s);
-        const horiz = nextRand(s) < 0.5;
-        const sgn = nextRand(s) < 0.5 ? -1 : 1;
+        const heading = (nextRand(s) * 2 - 1) * Math.PI;
         s.peds.push({
             pos: p,
-            dir: horiz ? { x: sgn, y: 0 } : { x: 0, y: sgn },
+            dir: { x: Math.cos(heading), y: Math.sin(heading) },
+            heading,
+            target: randRoadPoint(s),
             knocked: false,
             speed: 1.1 + nextRand(s) * 0.6,
         });
@@ -413,23 +419,56 @@ export function step(s, rawInput, dt = STEP_DT) {
             s.player.heading = Math.atan2(input.move.y, input.move.x);
         }
     }
-    // --- pedestrians ---
+    // --- pedestrians: wander road waypoints, flee fast cars (NAT.*) ---
     for (const ped of s.peds) {
         if (ped.knocked)
             continue;
+        // nearest threat: any fast-moving car (traffic, police, the player's) inside the flee radius
+        let threat = null;
+        let threatD = Infinity;
+        for (const c of s.cars) {
+            const d = Math.hypot(c.pos.x - ped.pos.x, c.pos.y - ped.pos.y);
+            if (d < PED_FLEE_RADIUS_M && Math.abs(c.speed) > PED_FLEE_TRIGGER_MPS && d < threatD) {
+                threat = c.pos;
+                threatD = d;
+            }
+        }
+        let desired = null;
+        let wantSpeed = PED_WALK_SPEED_MPS;
+        if (threat !== null) {
+            // flee: steer directly away from the closest fast car
+            desired = Math.atan2(ped.pos.y - threat.y, ped.pos.x - threat.x);
+            wantSpeed = PED_FLEE_SPEED_MPS;
+        }
+        else {
+            // wander: steer toward the road waypoint; pick a new one on arrival
+            const dx = ped.target.x - ped.pos.x;
+            const dy = ped.target.y - ped.pos.y;
+            if (Math.hypot(dx, dy) < 2) {
+                ped.target = randRoadPoint(s);
+            }
+            else {
+                desired = Math.atan2(dy, dx);
+            }
+        }
+        // turn-rate limited steering (no snapping) + acceleration-limited speed
+        if (desired !== null) {
+            const diff = wrapAngle(desired - ped.heading);
+            const maxTurn = PED_TURN_RATE_RPS * dt;
+            ped.heading = wrapAngle(ped.heading + clamp(diff, -maxTurn, maxTurn));
+        }
+        const accel = 6 * dt;
+        ped.speed = ped.speed < wantSpeed ? Math.min(wantSpeed, ped.speed + accel) : Math.max(wantSpeed, ped.speed - accel);
+        ped.dir = { x: Math.cos(ped.heading), y: Math.sin(ped.heading) };
         ped.pos.x += ped.dir.x * ped.speed * dt;
         ped.pos.y += ped.dir.y * ped.speed * dt;
-        // bounce at world edge; occasionally turn (seeded rand => deterministic)
-        if (ped.pos.x <= 1 || ped.pos.x >= WORLD_SIZE - 1) {
-            ped.dir.x = -ped.dir.x;
+        // peds respect the same buildings as everyone else
+        const col = collideBuildings(s, ped.pos, 0.45);
+        if (col.impact > 0 && threat === null) {
+            ped.target = randRoadPoint(s); // blocked by a wall -> choose another road waypoint
         }
-        if (ped.pos.y <= 1 || ped.pos.y >= WORLD_SIZE - 1) {
-            ped.dir.y = -ped.dir.y;
-        }
-        if (nextRand(s) < 0.004) {
-            const horiz = ped.dir.x !== 0;
-            ped.dir = horiz ? { x: 0, y: nextRand(s) < 0.5 ? -1 : 1 } : { x: nextRand(s) < 0.5 ? -1 : 1, y: 0 };
-        }
+        ped.pos.x = clamp(ped.pos.x, 1, WORLD_SIZE - 1);
+        ped.pos.y = clamp(ped.pos.y, 1, WORLD_SIZE - 1);
         // player-driven car knocks peds down (only player crimes raise wanted)
         if (playerCar !== null) {
             const d = Math.hypot(playerCar.pos.x - ped.pos.x, playerCar.pos.y - ped.pos.y);

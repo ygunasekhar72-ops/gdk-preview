@@ -66,15 +66,15 @@
   </div>
 
   <div class="card">
-    <h2>BUILT WITH GDK <span class="badge green">gates PASS · 28 rules green · render proof kept</span></h2>
+    <h2>BUILT WITH GDK <span class="badge green">gates PASS · 32 rules green · render proof kept</span></h2>
     <iframe src="gdk/" title="GDK 3D build"></iframe>
     <div class="facts">
       <ul>
         <li><b>Shape:</b> declared <code>gdk.game.json</code> (engine: web, 3D, 60 Hz) → planner roster (netcode phase correctly dropped for single-player) → phased build with per-phase gate runs kept as the audit trail.</li>
         <li><b>Render proof (pixel truth):</b> <code>gdk rendercheck</code> renders the build headlessly at two resolutions, decodes the evidence screenshots and checks them — degenerate-frame detection, luminance band, frozen <i>center</i>-crop detection (a live HUD over a dead renderer is not motion), p95 frame-time stalls, draw-call/triangle budget enforcement (124/300 measured) — keeps everything in <a href="gdk/gate-reports/rendercheck/rendercheck.json">gate-reports/rendercheck/</a> (software-GL fps recorded as environment data, not GPU truth).</li>
-        <li><b>Look:</b> dusk scene with emissive-window facades, real shadow map following the player, instanced road furniture, declared renderer config (DPR cap, ACES, PCF shadows).</li>
+        <li><b>Look:</b> a living world — deterministic 120&nbsp;s day cycle (dawn/noon/dusk/night with moving shadows and window glow), wandering pedestrians that flee fast cars and respect buildings, idle camera breathing; declared renderer config (DPR cap, ACES, PCF shadows).</li>
         <li><b>Timing:</b> deterministic 60 Hz fixed-timestep sim, render decoupled — same seed + same inputs = identical world, proven over 600 ticks.</li>
-        <li><b>Verification:</b> a 13-test headless suite (determinism, input clamp, NaN resilience, rest conservation, friction truth, collision response, math bounds, geometry truth, angle truth, FSM legality, crime events, full bot playtest) printing <code>GDK:ALL-TESTS-PASS</code> — reruns in seconds on every change.</li>
+        <li><b>Verification:</b> a 17-test headless suite (determinism, clamp, NaN resilience, rest, friction, collision response, math bounds/geometry/angles, motion continuity, threat response, ambient life, day cycle, FSM, crime events, full bot playtest) printing <code>GDK:ALL-TESTS-PASS</code> — reruns in seconds on every change.</li>
       </ul>
     </div>
   </div>
@@ -94,6 +94,10 @@
     <tr><td class="p">PASS</td><td>MATH.DRAW-BOUNDS (runtime)</td><td><code>GDK:OK math-bounds: 40 seeds, every spawn on-road and in-world, angles wrapped</code></td></tr>
     <tr><td class="p">PASS</td><td>MATH.GEOMETRY-TRUTH (runtime)</td><td><code>GDK:OK math-geometry: pushout exact on 4 sides + deep center, grid round-trip over all cells</code></td></tr>
     <tr><td class="p">PASS</td><td>MATH.ANGLE-TRUTH (runtime)</td><td><code>GDK:OK math-angles: 3000 sustained-turn ticks wrapped in [-π,π]</code></td></tr>
+    <tr><td class="p">PASS</td><td>NAT.MOTION-CONTINUITY (runtime)</td><td><code>GDK:OK nat-motion: 600 ticks idle+driving, no teleport, no heading snap</code></td></tr>
+    <tr><td class="p">PASS</td><td>NAT.THREAT-RESPONSE (runtime)</td><td><code>GDK:OK nat-threat: flee engaged with away-component, recovery to 1.40 m/s walk band</code></td></tr>
+    <tr><td class="p">PASS</td><td>NAT.AMBIENT-LIFE (runtime)</td><td><code>GDK:OK nat-life: 44/44 peds kept wandering, 624 m traveled over 10 idle s</code></td></tr>
+    <tr><td class="p">PASS</td><td>NAT.DAY-CYCLE (runtime)</td><td><code>GDK:OK nat-day: cycle pure + periodic, bands held, hues sane</code> — dawn/noon/night screenshots reviewed</td></tr>
     <tr><td class="p">PASS</td><td>PHY.SANITY-SIM (runtime)</td><td><code>GDK:OK clamp: sustained max input caps at 14.000 &lt;= 14</code></td></tr>
     <tr><td class="p">PASS</td><td>LOG.FSM</td><td>explicit GameState table + single transition function evidenced</td></tr>
     <tr><td class="p">PASS</td><td>LOG.SIM-RENDER-SEPARATION</td><td>zero browser/render APIs inside sim modules</td></tr>

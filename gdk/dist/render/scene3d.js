@@ -5,6 +5,7 @@
 // the sim runs in a plane with (x, y) and heading atan2(y, x); the scene maps
 // that plane onto three.js (x, z) with y-up: worldX = sim.x, worldZ = sim.y.
 // Meshes face +X in local space, so rotation.y = -heading.
+import { dayCycle } from './daycycle.js';
 //
 // Declared quality config (GFX.RENDER-SCALE / GFX.FPS-BUDGET):
 // antialias on, pixel ratio capped at 2, ACES tone mapping, PCF soft shadows,
@@ -60,6 +61,8 @@ export class CityScene {
     carLights = [];
     firstFrame = true;
     timeAlive = 0;
+    facadeMats = [];
+    ambient;
     buildingHeights = [];
     constructor(state, canvas) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -88,6 +91,8 @@ export class CityScene {
         this.scene.add(this.sun);
         this.scene.add(this.sunTarget);
         this.sun.target = this.sunTarget;
+        this.ambient = new THREE.HemisphereLight(0xcfd8ff, 0x33260f, 0.6);
+        this.scene.add(this.ambient);
         this.buildGround();
         this.buildCity(state);
         this.carWheels = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 10), new THREE.MeshStandardMaterial({ color: 0x14161a }), 260);
@@ -191,6 +196,7 @@ export class CityScene {
                 emissiveMap: side,
                 emissiveIntensity: 0.5,
             });
+            this.facadeMats.push(sideMat);
             const roofMat = new THREE.MeshLambertMaterial({ color: ROOFS[Math.floor(b.tone * ROOFS.length) % ROOFS.length] });
             const mats = [sideMat, sideMat, roofMat, roofMat, sideMat, sideMat];
             const mesh = new THREE.Mesh(boxGeo, mats);
@@ -377,9 +383,19 @@ export class CityScene {
         const breathe = Math.sin(this.timeAlive * 1.9) * 0.35;
         const breatheY = Math.sin(this.timeAlive * 1.3) * 0.18;
         this.camera.lookAt(target.x + fx * 4 - fz * breathe, 1.6 + breatheY, target.z + fz * 4 + fx * breathe);
-        // sun follows the player so the shadow map stays tight
+        // day cycle (NAT.DAY-CYCLE): render reads the sim tick — pure function
+        const dc = dayCycle(state.tick);
+        this.scene.background.setHex(dc.skyColor);
+        this.sun.color.setHex(dc.sunColor);
+        this.sun.intensity = dc.sunIntensity;
+        this.ambient.intensity = dc.ambient;
+        for (const m of this.facadeMats)
+            m.emissiveIntensity = dc.emissive;
+        // sun follows the player so the shadow map stays tight; elevation and
+        // azimuth come from the cycle so shadows move through the day
         this.sunTarget.position.set(target.x, 0, target.z);
-        this.sun.position.set(target.x + 70, 95, target.z + 35);
+        const sunDist = 80;
+        this.sun.position.set(target.x + Math.cos(dc.sunAzimuth) * sunDist, Math.max(14, 25 + dc.sunElev * 90), target.z + Math.sin(dc.sunAzimuth) * sunDist);
     }
     resize(viewW, viewH) {
         this.camera.aspect = viewW / viewH;
