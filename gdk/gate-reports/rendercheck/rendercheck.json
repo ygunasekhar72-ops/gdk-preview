@@ -1,59 +1,161 @@
 {
-  "url": "http://127.0.0.1:51326/",
-  "fps": 3.3,
+  "url": "http://127.0.0.1:64823/",
+  "fps": 3.5,
   "frameTiming": {
-    "samples": 5,
-    "p50Ms": 323,
-    "p95Ms": 323,
-    "maxMs": 323
+    "samples": 6,
+    "p50Ms": 305,
+    "p95Ms": 316,
+    "maxMs": 316
   },
-  "frameABytes": 288079,
-  "frameBBytes": 289579,
+  "sweep": true,
+  "phases": [
+    {
+      "boot": 0,
+      "fps": 3.5,
+      "frameABytes": 286857,
+      "frameBBytes": 294635,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "luminanceMean": 83.14,
+        "dominantColorRatio": 0.2831,
+        "distinctColors": 9952,
+        "regionStdDev": [
+          58.28,
+          52.8,
+          7.93,
+          58.45,
+          62.06,
+          65.34,
+          43.73,
+          30.99,
+          29.87
+        ]
+      },
+      "changedRatio": 0.595,
+      "changedCenterRatio": 0.6012,
+      "drawCalls": 102,
+      "triangles": 37642,
+      "consoleErrors": [],
+      "decodeError": null
+    },
+    {
+      "boot": 1800,
+      "fps": null,
+      "frameABytes": 291127,
+      "frameBBytes": 289749,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "luminanceMean": 102.78,
+        "dominantColorRatio": 0.2813,
+        "distinctColors": 8987,
+        "regionStdDev": [
+          57.51,
+          55.4,
+          8.16,
+          59.26,
+          47.59,
+          44.19,
+          58.18,
+          19,
+          28.49
+        ]
+      },
+      "changedRatio": 0.2898,
+      "changedCenterRatio": 0.3187,
+      "drawCalls": 102,
+      "triangles": 37642,
+      "consoleErrors": [],
+      "decodeError": null
+    },
+    {
+      "boot": 3600,
+      "fps": null,
+      "frameABytes": 306263,
+      "frameBBytes": 296740,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "luminanceMean": 85.09,
+        "dominantColorRatio": 0.2831,
+        "distinctColors": 13294,
+        "regionStdDev": [
+          60.99,
+          32.7,
+          4.94,
+          61.33,
+          54.88,
+          46.47,
+          48.75,
+          29.16,
+          27.56
+        ]
+      },
+      "changedRatio": 0.57,
+      "changedCenterRatio": 0.5323,
+      "drawCalls": 100,
+      "triangles": 37098,
+      "consoleErrors": [],
+      "decodeError": null
+    },
+    {
+      "boot": 5400,
+      "fps": null,
+      "frameABytes": 300526,
+      "frameBBytes": 298470,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "luminanceMean": 57.35,
+        "dominantColorRatio": 0.2822,
+        "distinctColors": 12188,
+        "regionStdDev": [
+          59.72,
+          55.73,
+          9.19,
+          60.92,
+          53.51,
+          9.61,
+          56.42,
+          27.24,
+          27.35
+        ]
+      },
+      "changedRatio": 0.5383,
+      "changedCenterRatio": 0.5119,
+      "drawCalls": 100,
+      "triangles": 37098,
+      "consoleErrors": [],
+      "decodeError": null
+    }
+  ],
+  "frameABytes": 286857,
+  "frameBBytes": 294635,
   "pixels": {
     "primary": {
       "width": 1280,
       "height": 720,
-      "luminanceMean": 83,
-      "dominantColorRatio": 0.2811,
-      "distinctColors": 9824,
+      "luminanceMean": 83.14,
+      "dominantColorRatio": 0.2831,
+      "distinctColors": 9952,
       "regionStdDev": [
-        58.24,
-        53.01,
-        7.95,
-        58.3,
-        61.72,
-        66.15,
-        43.75,
-        30.7,
-        29.44
+        58.28,
+        52.8,
+        7.93,
+        58.45,
+        62.06,
+        65.34,
+        43.73,
+        30.99,
+        29.87
       ]
     },
-    "small": {
-      "width": 800,
-      "height": 500,
-      "luminanceMean": 81.57,
-      "dominantColorRatio": 0.2634,
-      "distinctColors": 8319,
-      "regionStdDev": [
-        57.37,
-        48.48,
-        11.55,
-        55.84,
-        60.03,
-        71.53,
-        38.44,
-        35.2,
-        30.35
-      ]
-    },
-    "changedRatio": 0.2811,
-    "changedCenterRatio": 0.331,
-    "decodeError": null
+    "changedRatio": 0.595,
+    "changedCenterRatio": 0.6012
   },
-  "drawCalls": 103,
-  "triangles": 37914,
-  "geometries": 11,
-  "textures": 6,
+  "drawCalls": 102,
+  "triangles": 37642,
   "consoleErrors": [],
   "thresholds": {
     "minFps": 2,
@@ -66,10 +168,5 @@
     "maxDrawCalls": 300,
     "maxTriangles": 1000000,
     "maxP95FrameMs": 2000
-  },
-  "screenshots": [
-    "render-a.png",
-    "render-b.png",
-    "render-small.png"
-  ]
+  }
 }

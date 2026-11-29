@@ -479,6 +479,37 @@ test('nat-day: day cycle is pure, banded, and wraps exactly (NAT.DAY-CYCLE)', ()
   console.log('GDK:OK nat-day: cycle pure + periodic, bands held, hues sane, windows brighter at night (NAT.DAY-CYCLE)');
 });
 
+test('peak-storm: physics and naturalism truths hold at maximum life pressure (PEAK.STORM-TRUTHS)', () => {
+  const s = createSim(91);
+  const car0 = s.cars[0];
+  s.player.pos = { x: car0.pos.x, y: car0.pos.y };
+  step(s, { ...zeroInput(), action: true }, STEP_DT);
+  assert.notEqual(s.player.carIndex, null);
+  // threat storm: every traffic lane pushed to max speed so the whole
+  // population flees at once, while the player tears through it
+  for (const c of s.cars) {
+    if (c.traffic) c.speed = CAR_MAX_SPEED_MPS;
+  }
+  const rng = mulberry32(7);
+  const prev = s.peds.map((p) => ({ x: p.pos.x, y: p.pos.y, heading: p.heading }));
+  for (let t = 0; t < 900; t++) {
+    step(s, { ...zeroInput(), throttle: 1, steer: rng() * 2 - 1 }, STEP_DT);
+    for (let i = 0; i < s.peds.length; i++) {
+      const ped = s.peds[i];
+      if (ped.knocked) continue;
+      const moved = Math.hypot(ped.pos.x - prev[i].x, ped.pos.y - prev[i].y);
+      assert.ok(moved <= PED_FLEE_SPEED_MPS * STEP_DT + 1e-9, `storm teleport: ped ${i} moved ${moved.toFixed(3)} m`);
+      const turned = Math.abs(wrapAngle(ped.heading - prev[i].heading));
+      assert.ok(turned <= PED_TURN_RATE_RPS * STEP_DT + 1e-9, `storm heading snap: ped ${i} turned ${turned.toFixed(3)} rad`);
+      assert.ok(isFinite(ped.pos.x) && isFinite(ped.pos.y), `storm NaN: ped ${i} state non-finite at tick ${s.tick}`);
+      prev[i] = { x: ped.pos.x, y: ped.pos.y, heading: ped.heading };
+    }
+    assert.ok(Math.abs(car0.speed) <= CAR_MAX_SPEED_MPS + 1e-9, `storm broke the clamp at tick ${s.tick}`);
+    assert.ok(isFinite(car0.pos.x) && isFinite(car0.pos.y), 'storm NaN: car state non-finite');
+  }
+  console.log('GDK:OK peak-storm: 900 ticks at max flee pressure, clamp/continuity/finiteness all held (PEAK.STORM-TRUTHS)');
+});
+
 test('suite complete', () => {
   console.log('GDK:ALL-TESTS-PASS');
 });
